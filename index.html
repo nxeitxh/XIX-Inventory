@@ -47,19 +47,32 @@
                 <h1 class="text-xl font-bold text-gray-800">XiX Prints and Crafts Inventory</h1>
             </div>
             
-            <div class="flex items-center bg-gray-100 rounded-lg p-1 border border-gray-200">
-                <button onclick="changeDate(-1)" class="p-2 hover:bg-white rounded-md transition text-gray-500 hover:text-blue-600">
-                    <i class="fas fa-chevron-left"></i>
-                </button>
-                <input type="date" id="datePicker" class="bg-transparent border-none text-center font-semibold text-gray-700 focus:ring-0 mx-2 outline-none">
-                <button onclick="changeDate(1)" class="p-2 hover:bg-white rounded-md transition text-gray-500 hover:text-blue-600">
-                    <i class="fas fa-chevron-right"></i>
+            <div class="flex items-center gap-4">
+                <!-- Date Controls -->
+                <div class="flex items-center bg-gray-100 rounded-lg p-1 border border-gray-200">
+                    <button onclick="changeDate(-1)" class="p-2 hover:bg-white rounded-md transition text-gray-500 hover:text-blue-600">
+                        <i class="fas fa-chevron-left"></i>
+                    </button>
+                    <input type="date" id="datePicker" class="bg-transparent border-none text-center font-semibold text-gray-700 focus:ring-0 mx-2 outline-none">
+                    <button onclick="changeDate(1)" class="p-2 hover:bg-white rounded-md transition text-gray-500 hover:text-blue-600">
+                        <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+
+                <!-- Undo/Redo Controls -->
+                <div class="flex items-center gap-1 border-l pl-4 border-gray-300">
+                    <button onclick="triggerUndo()" id="undoBtn" class="p-2 text-gray-400 hover:text-blue-600 hover:bg-gray-100 rounded-lg transition disabled:opacity-30 disabled:cursor-not-allowed" title="Undo" disabled>
+                        <i class="fas fa-undo"></i>
+                    </button>
+                    <button onclick="triggerRedo()" id="redoBtn" class="p-2 text-gray-400 hover:text-blue-600 hover:bg-gray-100 rounded-lg transition disabled:opacity-30 disabled:cursor-not-allowed" title="Redo" disabled>
+                        <i class="fas fa-redo"></i>
+                    </button>
+                </div>
+                
+                <button onclick="clearAllData()" class="ml-2 text-xs text-red-400 hover:text-red-600 underline">
+                    Reset
                 </button>
             </div>
-            
-            <button onclick="clearAllData()" class="text-xs text-red-400 hover:text-red-600 underline">
-                Reset System
-            </button>
         </div>
     </header>
 
@@ -136,11 +149,12 @@
                             <table class="w-full text-sm text-left">
                                 <thead class="text-xs text-gray-500 uppercase bg-gray-50 border-b">
                                     <tr>
-                                        <th class="px-6 py-3">Item Name</th>
-                                        <th class="px-6 py-3 text-right">Beginning</th>
-                                        <th class="px-6 py-3 text-right text-green-600">Restock (+)</th>
-                                        <th class="px-6 py-3 text-right text-red-600">Orders (-)</th>
-                                        <th class="px-6 py-3 text-right font-bold">Ending</th>
+                                        <th class="px-4 py-3">Item Name</th>
+                                        <th class="px-2 py-3 text-right">Start</th>
+                                        <th class="px-2 py-3 text-right text-green-600">(+)</th>
+                                        <th class="px-2 py-3 text-right text-red-600">(-)</th>
+                                        <th class="px-4 py-3 text-right font-bold">End</th>
+                                        <th class="px-4 py-3 w-1/4">Notes</th> <!-- New Column -->
                                     </tr>
                                 </thead>
                                 <tbody id="breakdownTableBody">
@@ -211,9 +225,8 @@
         </div>
     </div>
 
-    <!-- Rename Modal (New) -->
+    <!-- Rename Modal -->
     <div id="renameModal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
-        <!-- Higher z-index than manager modal -->
         <div class="modal-overlay absolute w-full h-full bg-black opacity-60"></div>
         <div class="modal-container bg-white w-10/12 md:max-w-sm mx-auto rounded shadow-xl z-50 p-6">
             <h3 class="font-bold text-lg mb-4">Rename Item</h3>
@@ -234,45 +247,33 @@
     </div>
 
     <script>
-        // State Management
+        // --- State Management ---
         let transactions = []; 
-        const STORAGE_KEY = 'inventory_system_v3_colors'; // Keep key same to preserve your data
+        let itemNotes = {}; // New storage for item notes
+        let undoStack = []; // History for Undo
+        let redoStack = []; // History for Redo
+        const MAX_HISTORY = 50;
+
+        const STORAGE_KEY = 'inventory_system_v3_colors'; 
+        const NOTES_KEY = 'inventory_system_v3_notes';
 
         // Color Mapping
         const COLOR_MAP = {
-            "Army Green": "#4b5320",
-            "Baby Blue": "#89cff0",
-            "Beige": "#f5f5dc",
-            "Black": "#000000",
-            "Brown": "#a52a2a",
-            "Camel": "#c19a6b",
-            "Charm Pink": "#e68fac",
-            "Cobalt Blue": "#0047ab",
-            "Coffee": "#6f4e37",
-            "Dark Gray": "#a9a9a9",
-            "Emerald Green": "#50c878",
-            "Grass Green": "#7cfc00",
-            "Khaki": "#c3b091",
-            "Light Gray": "#d3d3d3",
-            "Maroon": "#800000",
-            "Mocha": "#967969",
-            "Mustard Yellow": "#ffdb58",
-            "Navy Blue": "#000080",
-            "Old Rose": "#c08081",
-            "Olive Green": "#808000",
-            "Orange": "#ffa500",
-            "Pink": "#ffc0cb",
-            "Purple": "#800080",
-            "Red": "#ff0000",
-            "Royal Blue": "#4169e1",
-            "Violet": "#ee82ee"
+            "Army Green": "#4b5320", "Baby Blue": "#89cff0", "Beige": "#f5f5dc", "Black": "#000000",
+            "Brown": "#a52a2a", "Camel": "#c19a6b", "Charm Pink": "#e68fac", "Cobalt Blue": "#0047ab",
+            "Coffee": "#6f4e37", "Dark Gray": "#a9a9a9", "Emerald Green": "#50c878", "Grass Green": "#7cfc00",
+            "Khaki": "#c3b091", "Light Gray": "#d3d3d3", "Maroon": "#800000", "Mocha": "#967969",
+            "Mustard Yellow": "#ffdb58", "Navy Blue": "#000080", "Old Rose": "#c08081", "Olive Green": "#808000",
+            "Orange": "#ffa500", "Pink": "#ffc0cb", "Purple": "#800080", "Red": "#ff0000",
+            "Royal Blue": "#4169e1", "Violet": "#ee82ee"
         };
 
-        // Initialization
+        // --- Initialization ---
         document.addEventListener('DOMContentLoaded', () => {
             const today = new Date().toISOString().split('T')[0];
             document.getElementById('datePicker').value = today;
             loadData();
+            updateUndoRedoUI();
             renderDashboard();
         });
 
@@ -283,49 +284,144 @@
         // --- Core Logic ---
 
         function loadData() {
-            const stored = localStorage.getItem(STORAGE_KEY);
-            if (stored) {
-                transactions = JSON.parse(stored);
+            const storedTrans = localStorage.getItem(STORAGE_KEY);
+            const storedNotes = localStorage.getItem(NOTES_KEY);
+            
+            if (storedTrans) {
+                transactions = JSON.parse(storedTrans);
             } else {
                 seedInitialData();
+            }
+
+            if (storedNotes) {
+                itemNotes = JSON.parse(storedNotes);
             }
         }
 
         function seedInitialData() {
             const today = new Date().toISOString().split('T')[0];
-            
-            // List of items requested
             const itemNames = [
                 "Army Green", "Baby Blue", "Beige", "Black", "Brown", "Camel", "Charm Pink", 
                 "Cobalt Blue", "Coffee", "Dark Gray", "Emerald Green", "Grass Green", "Khaki", 
                 "Light Gray", "Maroon", "Mocha", "Mustard Yellow", "Navy Blue", "Old Rose", 
                 "Olive Green", "Orange", "Pink", "Purple", "Red", "Royal Blue", "Violet"
             ];
-
-            // Sort alphabetical
             itemNames.sort();
-
             itemNames.forEach((name, index) => {
                 transactions.push({
                     id: Date.now() + index,
                     date: today,
                     type: 'restock',
                     item: name,
-                    qty: 0, // Initialize with 0 so they appear in list
+                    qty: 0, 
                     desc: 'Initial List',
                     timestamp: new Date().toISOString()
                 });
             });
-            saveData();
+            saveData(false); // Initial save, don't record history for seed
         }
 
-        function saveData() {
+        // --- Undo / Redo System ---
+
+        function recordHistory() {
+            // Create a snapshot of current state
+            const currentState = JSON.stringify({
+                t: transactions,
+                n: itemNotes
+            });
+            
+            undoStack.push(currentState);
+            
+            // Limit history
+            if (undoStack.length > MAX_HISTORY) {
+                undoStack.shift();
+            }
+            
+            // Clear redo stack whenever new action is taken
+            redoStack = [];
+            
+            updateUndoRedoUI();
+        }
+
+        function triggerUndo() {
+            if (undoStack.length === 0) return;
+
+            // Snapshot current state for Redo
+            const currentState = JSON.stringify({
+                t: transactions,
+                n: itemNotes
+            });
+            redoStack.push(currentState);
+
+            // Restore previous state
+            const prevStateStr = undoStack.pop();
+            const prevState = JSON.parse(prevStateStr);
+
+            transactions = prevState.t;
+            itemNotes = prevState.n;
+
+            // Save without recording history again
+            saveData(false); 
+            renderDashboard();
+            updateUndoRedoUI();
+            showToast("Undone");
+        }
+
+        function triggerRedo() {
+            if (redoStack.length === 0) return;
+
+            // Snapshot current state back to Undo
+            const currentState = JSON.stringify({
+                t: transactions,
+                n: itemNotes
+            });
+            undoStack.push(currentState);
+
+            // Restore future state
+            const nextStateStr = redoStack.pop();
+            const nextState = JSON.parse(nextStateStr);
+
+            transactions = nextState.t;
+            itemNotes = nextState.n;
+
+            saveData(false);
+            renderDashboard();
+            updateUndoRedoUI();
+            showToast("Redone");
+        }
+
+        function updateUndoRedoUI() {
+            const undoBtn = document.getElementById('undoBtn');
+            const redoBtn = document.getElementById('redoBtn');
+            
+            undoBtn.disabled = undoStack.length === 0;
+            redoBtn.disabled = redoStack.length === 0;
+            
+            undoBtn.classList.toggle('text-blue-600', undoStack.length > 0);
+            undoBtn.classList.toggle('text-gray-400', undoStack.length === 0);
+            redoBtn.classList.toggle('text-blue-600', redoStack.length > 0);
+            redoBtn.classList.toggle('text-gray-400', redoStack.length === 0);
+        }
+
+        function saveData(shouldRecordHistory = true) {
+            // Before saving new data, we record the history if requested
+            // Note: We normally call recordHistory() BEFORE modifying data in the handler functions.
+            // But if we missed it, we assume simple saves are just persistence. 
+            // The handlers below call recordHistory explicitly.
+            
             localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+            localStorage.setItem(NOTES_KEY, JSON.stringify(itemNotes));
             updateDatalist();
         }
 
+        // --- Transaction Handlers ---
+
         function handleTransaction(e) {
             e.preventDefault();
+            
+            // 1. Record History
+            recordHistory();
+
             const date = document.getElementById('datePicker').value;
             const type = document.querySelector('input[name="type"]:checked').value;
             const item = document.getElementById('itemInput').value.trim();
@@ -348,7 +444,7 @@
             };
 
             transactions.push(newTransaction);
-            saveData();
+            saveData(false); // Data modified, save to LS
             
             document.getElementById('qtyInput').value = '';
             document.getElementById('descInput').value = '';
@@ -361,19 +457,37 @@
 
         function deleteTransaction(id) {
             if(confirm('Are you sure you want to remove this entry?')) {
+                recordHistory(); // Record state before delete
                 transactions = transactions.filter(t => t.id !== id);
-                saveData();
+                saveData(false);
                 renderDashboard();
+                showToast("Transaction Deleted");
             }
+        }
+
+        // --- Note Handling ---
+
+        function updateItemNote(itemName, noteText) {
+            // We want to avoid saving on every keypress if possible, but change fires on blur usually.
+            // Check if actually changed
+            if (itemNotes[itemName] === noteText) return;
+
+            recordHistory(); // Record state before note change
+            itemNotes[itemName] = noteText;
+            saveData(false);
+            // No need to re-render whole dashboard, just update storage
         }
 
         function clearAllData() {
             if(confirm('WARNING: This will delete ALL inventory history. This cannot be undone. Continue?')) {
+                recordHistory();
                 localStorage.removeItem(STORAGE_KEY);
+                localStorage.removeItem(NOTES_KEY);
                 transactions = [];
+                itemNotes = {};
                 seedInitialData(); 
                 renderDashboard();
-                showToast("System Reset to Default");
+                showToast("System Reset");
             }
         }
 
@@ -384,16 +498,14 @@
             datalist.innerHTML = uniqueItems.map(item => `<option value="${item}">`).join('');
         }
 
-        // --- Helper for Colors ---
         function getColorHex(itemName) {
             if (COLOR_MAP[itemName]) return COLOR_MAP[itemName];
-            return '#9ca3af'; // Gray-400
+            return '#9ca3af'; 
         }
 
         // --- Item Manager Logic ---
 
         function toggleItemManager() {
-            const body = document.querySelector('body');
             const modal = document.getElementById('itemManagerModal');
             modal.classList.toggle('opacity-0');
             modal.classList.toggle('pointer-events-none');
@@ -425,7 +537,7 @@
             `).join('');
         }
 
-        // --- NEW RENAME LOGIC (Modal based, no prompt()) ---
+        // --- Rename Logic ---
 
         function openRenameModal(oldName) {
             document.getElementById('renameOldNameDisplay').innerText = oldName;
@@ -446,10 +558,20 @@
             const newName = document.getElementById('renameNewInput').value;
             
             if (newName && newName.trim() !== "" && newName !== oldName) {
+                recordHistory(); // Record state before rename
+                
+                // Update Transactions
                 transactions.forEach(t => {
                     if (t.item === oldName) t.item = newName.trim();
                 });
-                saveData();
+                
+                // Update Notes key
+                if (itemNotes[oldName]) {
+                    itemNotes[newName.trim()] = itemNotes[oldName];
+                    delete itemNotes[oldName];
+                }
+
+                saveData(false);
                 renderDashboard();
                 renderManagerList();
                 showToast('Item Renamed Successfully');
@@ -463,15 +585,10 @@
             const name = document.getElementById('newItemName').value.trim();
             const qty = parseInt(document.getElementById('newItemStock').value);
             
-            if (!name) {
-                alert("Please enter a name");
-                return;
-            }
-            if (isNaN(qty) || qty < 0) {
-                alert("Please enter a valid initial quantity (0 or more)");
-                return;
-            }
+            if (!name) { alert("Please enter a name"); return; }
+            if (isNaN(qty) || qty < 0) { alert("Please enter a valid initial quantity"); return; }
 
+            recordHistory(); // Record state
             const date = document.getElementById('datePicker').value;
             transactions.push({
                 id: Date.now(),
@@ -483,10 +600,9 @@
                 timestamp: new Date().toISOString()
             });
 
-            saveData();
+            saveData(false);
             document.getElementById('newItemName').value = '';
             document.getElementById('newItemStock').value = '0';
-            
             renderManagerList();
             renderDashboard();
             showToast('New Item Added');
@@ -535,27 +651,32 @@
             const items = Object.entries(data.items).sort((a,b) => a[0].localeCompare(b[0])); 
             
             if (items.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-gray-400">No items in inventory.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="px-6 py-4 text-center text-gray-400">No items in inventory.</td></tr>`;
             } else {
                 tbody.innerHTML = items.map(([name, s]) => {
-                    // Logic: If Ending Inventory (Current Stock) is 3 or below, make it bold red.
-                    // If > 3, use normal styling.
-                    // We use s.end because it reflects immediate replenishment updates.
                     const isLowStock = s.end <= 3;
                     const nameClass = isLowStock ? "font-bold text-red-600" : "font-medium text-gray-900";
-                    
+                    const currentNote = itemNotes[name] || '';
+
                     return `
                     <tr class="bg-white border-b hover:bg-gray-50">
-                        <td class="px-6 py-4 ${nameClass} whitespace-nowrap flex items-center gap-3">
+                        <td class="px-4 py-3 ${nameClass} whitespace-nowrap flex items-center gap-3">
                             <div class="w-4 h-4 rounded-full border border-gray-200 shadow-sm flex-shrink-0" 
                                  style="background-color: ${getColorHex(name)}" 
                                  title="${name}"></div>
                             ${name}
                         </td>
-                        <td class="px-6 py-4 text-right text-gray-500">${s.start}</td>
-                        <td class="px-6 py-4 text-right text-green-600 font-medium">${s.in > 0 ? '+' + s.in : '-'}</td>
-                        <td class="px-6 py-4 text-right text-red-600 font-medium">${s.out > 0 ? '-' + s.out : '-'}</td>
-                        <td class="px-6 py-4 text-right font-bold text-gray-800">${s.end}</td>
+                        <td class="px-2 py-3 text-right text-gray-500">${s.start}</td>
+                        <td class="px-2 py-3 text-right text-green-600 font-medium">${s.in > 0 ? '+' + s.in : '-'}</td>
+                        <td class="px-2 py-3 text-right text-red-600 font-medium">${s.out > 0 ? '-' + s.out : '-'}</td>
+                        <td class="px-4 py-3 text-right font-bold text-gray-800">${s.end}</td>
+                        <td class="px-4 py-3">
+                            <input type="text" 
+                                   class="w-full bg-transparent border-b border-transparent hover:border-gray-300 focus:border-blue-500 focus:ring-0 text-sm text-gray-600 outline-none transition"
+                                   placeholder="Add note..."
+                                   value="${currentNote}"
+                                   onchange="updateItemNote('${name}', this.value)">
+                        </td>
                     </tr>
                 `}).join('');
             }
