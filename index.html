@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>XiX Inventory System</title>
+    <!-- Tailwind CSS for Styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* Hide scrollbar for Chrome, Safari and Opera */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        /* Hide scrollbar for IE, Edge and Firefox */
+        .no-scrollbar {
+            -ms-overflow-style: none;  /* IE and Edge */
+            scrollbar-width: none;  /* Firefox */
+        }
+        /* Modal Transition */
+        .modal {
+            transition: opacity 0.25s ease;
+        }
+        body.modal-active {
+            overflow-x: hidden;
+            overflow-y: visible !important;
+        }
+    </style>
+</head>
+<body class="text-gray-800 h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-white shadow-sm z-10">
+        <div class="max-w-6xl mx-auto px-4 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <img src="https://raw.githubusercontent.com/nxeitxh/Gcash-Tracker/c2a2cd1b8cbef0f0264a27d66a3c2addd29c4b9b/XiXlogo.png" 
+                     alt="XiX Prints and Crafts Logo" 
+                     class="w-12 h-12 rounded-full object-cover shadow-md border border-gray-200">
+                <h1 class="text-xl font-bold text-gray-800">XiX Prints and Crafts Inventory</h1>
+            </div>
+            
+            <div class="flex items-center bg-gray-100 rounded-lg p-1 border border-gray-200">
+                <button onclick="changeDate(-1)" class="p-2 hover:bg-white rounded-md transition text-gray-500 hover:text-blue-600">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+                <input type="date" id="datePicker" class="bg-transparent border-none text-center font-semibold text-gray-700 focus:ring-0 mx-2 outline-none">
+                <button onclick="changeDate(1)" class="p-2 hover:bg-white rounded-md transition text-gray-500 hover:text-blue-600">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+            </div>
+            
+            <button onclick="clearAllData()" class="text-xs text-red-400 hover:text-red-600 underline">
+                Reset System
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 overflow-y-auto p-4 md:p-6">
+        <div class="max-w-6xl mx-auto space-y-6">
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                
+                <!-- Input Form -->
+                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6 h-fit">
+                    <h3 class="font-bold text-lg text-gray-800 mb-4 flex items-center gap-2">
+                        <i class="fas fa-pen-to-square text-blue-600"></i> Record Transaction
+                    </h3>
+                    
+                    <form id="transactionForm" onsubmit="handleTransaction(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Action Type</label>
+                            <div class="grid grid-cols-2 gap-3">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="type" value="order" class="peer sr-only" checked>
+                                    <div class="text-center py-2 px-4 rounded-lg border border-gray-200 peer-checked:bg-red-50 peer-checked:border-red-500 peer-checked:text-red-700 transition hover:bg-gray-50">
+                                        <i class="fas fa-shopping-cart mr-2"></i>Order
+                                    </div>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="type" value="restock" class="peer sr-only">
+                                    <div class="text-center py-2 px-4 rounded-lg border border-gray-200 peer-checked:bg-green-50 peer-checked:border-green-500 peer-checked:text-green-700 transition hover:bg-gray-50">
+                                        <i class="fas fa-truck mr-2"></i>Restock
+                                    </div>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="block text-sm font-medium text-gray-700">Item Name</label>
+                                <button type="button" onclick="openItemManager()" class="text-xs text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1">
+                                    <i class="fas fa-cog"></i> Manage Items
+                                </button>
+                            </div>
+                            <input list="itemsList" id="itemInput" required class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" placeholder="Type or select item...">
+                            <datalist id="itemsList">
+                                <!-- Dynamic items injected here -->
+                            </datalist>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Quantity</label>
+                            <input type="number" id="qtyInput" min="1" required class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" placeholder="e.g. 5">
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Note (Optional)</label>
+                            <input type="text" id="descInput" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition" placeholder="e.g. Order #1042">
+                        </div>
+
+                        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-200 shadow-md transform active:scale-95">
+                            Update Inventory
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Right Column: Inventory Breakdown Table & Log -->
+                <div class="lg:col-span-2 space-y-6">
+                    
+                    <!-- Breakdown Table -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                        <div class="p-4 border-b border-gray-100 bg-gray-50 flex justify-between items-center">
+                            <h3 class="font-bold text-gray-800">Inventory Breakdown</h3>
+                            <span id="tableDateDisplay" class="text-sm text-gray-500">For Today</span>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-sm text-left">
+                                <thead class="text-xs text-gray-500 uppercase bg-gray-50 border-b">
+                                    <tr>
+                                        <th class="px-6 py-3">Item Name</th>
+                                        <th class="px-6 py-3 text-right">Beginning</th>
+                                        <th class="px-6 py-3 text-right text-green-600">Restock (+)</th>
+                                        <th class="px-6 py-3 text-right text-red-600">Orders (-)</th>
+                                        <th class="px-6 py-3 text-right font-bold">Ending</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="breakdownTableBody">
+                                    <!-- Rows injected via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Transaction Log -->
+                    <div class="bg-white rounded-xl shadow-sm border border-gray-200 flex flex-col h-[300px]">
+                        <div class="p-4 border-b border-gray-100 flex justify-between items-center">
+                            <h3 class="font-bold text-gray-800">
+                                Transaction Log
+                            </h3>
+                            <span class="text-xs bg-gray-100 text-gray-500 px-2 py-1 rounded">Daily records</span>
+                        </div>
+                        
+                        <div class="flex-1 overflow-y-auto p-4 no-scrollbar" id="transactionList">
+                            <!-- Transactions will be injected here via JS -->
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Item Manager Modal -->
+    <div id="itemManagerModal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
+        <div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50"></div>
+        
+        <div class="modal-container bg-white w-11/12 md:max-w-md mx-auto rounded shadow-lg z-50 overflow-y-auto max-h-[90vh]">
+            
+            <!-- Add New Item Section -->
+            <div class="modal-content py-4 text-left px-6">
+                <div class="flex justify-between items-center pb-3 border-b">
+                    <p class="text-2xl font-bold">Manage Items</p>
+                    <div class="modal-close cursor-pointer z-50" onclick="toggleItemManager()">
+                        <i class="fas fa-times"></i>
+                    </div>
+                </div>
+
+                <div class="my-4 p-4 bg-blue-50 rounded-lg border border-blue-100">
+                    <h4 class="font-bold text-blue-800 mb-2 text-sm uppercase">Add New Item</h4>
+                    <div class="flex gap-2 mb-2">
+                        <input type="text" id="newItemName" class="flex-1 p-2 border rounded text-sm" placeholder="New Item Name">
+                        <input type="number" id="newItemStock" class="w-20 p-2 border rounded text-sm" placeholder="Qty" value="0">
+                    </div>
+                    <button onclick="addNewItemFromModal()" class="w-full bg-blue-600 text-white text-sm py-2 rounded hover:bg-blue-700 transition">
+                        Add to Inventory
+                    </button>
+                </div>
+
+                <div class="mt-4">
+                    <h4 class="font-bold text-gray-700 mb-2 text-sm uppercase">Current Items (Rename)</h4>
+                    <p class="text-xs text-gray-400 mb-2">Click the pencil icon to rename an item everywhere.</p>
+                    <div id="managerItemList" class="max-h-60 overflow-y-auto border rounded divide-y">
+                        <!-- Items injected here -->
+                    </div>
+                </div>
+
+                <div class="flex justify-end pt-4 mt-4 border-t">
+                    <button onclick="toggleItemManager()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300">Close</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        Action Saved!
+    </div>
+
+    <script>
+        // State Management
+        let transactions = []; 
+        const STORAGE_KEY = 'inventory_system_v3_colors'; // Changed key for fresh start
+
+        // Color Mapping
+        const COLOR_MAP = {
+            "Army Green": "#4b5320",
+            "Baby Blue": "#89cff0",
+            "Beige": "#f5f5dc",
+            "Black": "#000000",
+            "Brown": "#a52a2a",
+            "Camel": "#c19a6b",
+            "Charm Pink": "#e68fac",
+            "Cobalt Blue": "#0047ab",
+            "Coffee": "#6f4e37",
+            "Dark Gray": "#a9a9a9",
+            "Emerald Green": "#50c878",
+            "Grass Green": "#7cfc00",
+            "Khaki": "#c3b091",
+            "Light Gray": "#d3d3d3",
+            "Maroon": "#800000",
+            "Mocha": "#967969",
+            "Mustard Yellow": "#ffdb58",
+            "Navy Blue": "#000080",
+            "Old Rose": "#c08081",
+            "Olive Green": "#808000",
+            "Orange": "#ffa500",
+            "Pink": "#ffc0cb",
+            "Purple": "#800080",
+            "Red": "#ff0000",
+            "Royal Blue": "#4169e1",
+            "Violet": "#ee82ee"
+        };
+
+        // Initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            const today = new Date().toISOString().split('T')[0];
+            document.getElementById('datePicker').value = today;
+            loadData();
+            renderDashboard();
+        });
+
+        document.getElementById('datePicker').addEventListener('change', () => {
+            renderDashboard();
+        });
+
+        // --- Core Logic ---
+
+        function loadData() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            if (stored) {
+                transactions = JSON.parse(stored);
+            } else {
+                seedInitialData();
+            }
+        }
+
+        function seedInitialData() {
+            const today = new Date().toISOString().split('T')[0];
+            
+            // List of items requested
+            const itemNames = [
+                "Army Green", "Baby Blue", "Beige", "Black", "Brown", "Camel", "Charm Pink", 
+                "Cobalt Blue", "Coffee", "Dark Gray", "Emerald Green", "Grass Green", "Khaki", 
+                "Light Gray", "Maroon", "Mocha", "Mustard Yellow", "Navy Blue", "Old Rose", 
+                "Olive Green", "Orange", "Pink", "Purple", "Red", "Royal Blue", "Violet"
+            ];
+
+            // Sort alphabetical
+            itemNames.sort();
+
+            itemNames.forEach((name, index) => {
+                transactions.push({
+                    id: Date.now() + index,
+                    date: today,
+                    type: 'restock',
+                    item: name,
+                    qty: 0, // Initialize with 0 so they appear in list
+                    desc: 'Initial List',
+                    timestamp: new Date().toISOString()
+                });
+            });
+            saveData();
+        }
+
+        function saveData() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+            updateDatalist();
+        }
+
+        function handleTransaction(e) {
+            e.preventDefault();
+            const date = document.getElementById('datePicker').value;
+            const type = document.querySelector('input[name="type"]:checked').value;
+            const item = document.getElementById('itemInput').value.trim();
+            const qty = parseInt(document.getElementById('qtyInput').value);
+            const desc = document.getElementById('descInput').value || (type === 'order' ? 'Regular Order' : 'Stock Replenishment');
+
+            if (!date || !qty || qty <= 0 || !item) {
+                alert("Please fill in Item Name and Quantity");
+                return;
+            }
+
+            const newTransaction = {
+                id: Date.now(),
+                date: date,
+                type: type,
+                item: item,
+                qty: qty,
+                desc: desc,
+                timestamp: new Date().toISOString()
+            };
+
+            transactions.push(newTransaction);
+            saveData();
+            
+            document.getElementById('qtyInput').value = '';
+            document.getElementById('descInput').value = '';
+            document.getElementById('itemInput').value = ''; 
+            document.getElementById('itemInput').focus();
+            
+            showToast(`${item}: ${type === 'order' ? 'Order deducted' : 'Stock added'}`);
+            renderDashboard();
+        }
+
+        function deleteTransaction(id) {
+            if(confirm('Are you sure you want to remove this entry?')) {
+                transactions = transactions.filter(t => t.id !== id);
+                saveData();
+                renderDashboard();
+            }
+        }
+
+        function clearAllData() {
+            if(confirm('WARNING: This will delete ALL inventory history. This cannot be undone. Continue?')) {
+                localStorage.removeItem(STORAGE_KEY);
+                transactions = [];
+                seedInitialData(); 
+                renderDashboard();
+                showToast("System Reset to Default");
+            }
+        }
+
+        function updateDatalist() {
+            const uniqueItems = [...new Set(transactions.map(t => t.item))];
+            uniqueItems.sort();
+            const datalist = document.getElementById('itemsList');
+            datalist.innerHTML = uniqueItems.map(item => `<option value="${item}">`).join('');
+        }
+
+        // --- Helper for Colors ---
+        function getColorHex(itemName) {
+            // Check exact match first
+            if (COLOR_MAP[itemName]) return COLOR_MAP[itemName];
+            
+            // Fallback for unknown items: Generate a hash color or return gray
+            return '#9ca3af'; // Gray-400
+        }
+
+        // --- Item Manager Logic ---
+
+        function toggleItemManager() {
+            const body = document.querySelector('body');
+            const modal = document.getElementById('itemManagerModal');
+            modal.classList.toggle('opacity-0');
+            modal.classList.toggle('pointer-events-none');
+            body.classList.toggle('modal-active');
+            
+            if (!modal.classList.contains('opacity-0')) {
+                renderManagerList();
+            }
+        }
+
+        function renderManagerList() {
+            const uniqueItems = [...new Set(transactions.map(t => t.item))].sort();
+            const container = document.getElementById('managerItemList');
+            
+            if (uniqueItems.length === 0) {
+                container.innerHTML = '<div class="p-3 text-center text-gray-400 text-sm">No items found.</div>';
+                return;
+            }
+
+            container.innerHTML = uniqueItems.map(item => `
+                <div class="flex justify-between items-center p-3 hover:bg-gray-50">
+                    <div class="flex items-center gap-3">
+                        <div class="w-4 h-4 rounded-full border border-gray-200 shadow-sm" style="background-color: ${getColorHex(item)}"></div>
+                        <span class="font-medium text-gray-700">${item}</span>
+                    </div>
+                    <button onclick="renameItem('${item}')" class="text-blue-500 hover:text-blue-700 p-1">
+                        <i class="fas fa-pencil-alt"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function renameItem(oldName) {
+            const newName = prompt(`Rename "${oldName}" to:`, oldName);
+            if (newName && newName.trim() !== "" && newName !== oldName) {
+                const count = transactions.filter(t => t.item === oldName).length;
+                if(confirm(`This will update ${count} history records. Proceed?`)) {
+                    transactions.forEach(t => {
+                        if (t.item === oldName) t.item = newName.trim();
+                    });
+                    saveData();
+                    renderDashboard();
+                    renderManagerList();
+                    showToast('Item Renamed Successfully');
+                }
+            }
+        }
+
+        function addNewItemFromModal() {
+            const name = document.getElementById('newItemName').value.trim();
+            const qty = parseInt(document.getElementById('newItemStock').value);
+            
+            if (!name) {
+                alert("Please enter a name");
+                return;
+            }
+            if (isNaN(qty) || qty < 0) {
+                alert("Please enter a valid initial quantity (0 or more)");
+                return;
+            }
+
+            // Create initial transaction
+            const date = document.getElementById('datePicker').value;
+            transactions.push({
+                id: Date.now(),
+                date: date,
+                type: 'restock',
+                item: name,
+                qty: qty,
+                desc: 'Item Created',
+                timestamp: new Date().toISOString()
+            });
+
+            saveData();
+            document.getElementById('newItemName').value = '';
+            document.getElementById('newItemStock').value = '0';
+            
+            renderManagerList();
+            renderDashboard();
+            showToast('New Item Added');
+        }
+
+        // --- Calculation & Rendering ---
+
+        function getInventoryStats(targetDateStr) {
+            const itemStats = {};
+            
+            // First identify all items
+            const allItems = [...new Set(transactions.map(t => t.item))];
+            allItems.forEach(item => {
+                itemStats[item] = { start: 0, in: 0, out: 0, end: 0 };
+            });
+
+            transactions.forEach(t => {
+                if (!itemStats[t.item]) itemStats[t.item] = { start: 0, in: 0, out: 0, end: 0 };
+
+                if (t.date < targetDateStr) {
+                    if (t.type === 'restock') itemStats[t.item].start += t.qty;
+                    if (t.type === 'order') itemStats[t.item].start -= t.qty;
+                } else if (t.date === targetDateStr) {
+                    if (t.type === 'restock') itemStats[t.item].in += t.qty;
+                    if (t.type === 'order') itemStats[t.item].out += t.qty;
+                }
+            });
+
+            Object.keys(itemStats).forEach(item => {
+                const s = itemStats[item];
+                s.end = s.start + s.in - s.out;
+            });
+
+            return { items: itemStats };
+        }
+
+        function renderDashboard() {
+            const selectedDate = document.getElementById('datePicker').value;
+            if (!selectedDate) return;
+
+            const data = getInventoryStats(selectedDate);
+            
+            // Update Log Title
+            const dateObj = new Date(selectedDate);
+            const dateString = dateObj.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+            document.getElementById('tableDateDisplay').innerText = dateString;
+
+            // Render Breakdown Table
+            const tbody = document.getElementById('breakdownTableBody');
+            const items = Object.entries(data.items).sort((a,b) => a[0].localeCompare(b[0])); 
+            
+            if (items.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-gray-400">No items in inventory.</td></tr>`;
+            } else {
+                tbody.innerHTML = items.map(([name, s]) => `
+                    <tr class="bg-white border-b hover:bg-gray-50">
+                        <td class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap flex items-center gap-3">
+                            <div class="w-4 h-4 rounded-full border border-gray-200 shadow-sm flex-shrink-0" 
+                                 style="background-color: ${getColorHex(name)}" 
+                                 title="${name}"></div>
+                            ${name}
+                        </td>
+                        <td class="px-6 py-4 text-right text-gray-500">${s.start}</td>
+                        <td class="px-6 py-4 text-right text-green-600 font-medium">${s.in > 0 ? '+' + s.in : '-'}</td>
+                        <td class="px-6 py-4 text-right text-red-600 font-medium">${s.out > 0 ? '-' + s.out : '-'}</td>
+                        <td class="px-6 py-4 text-right font-bold text-gray-800">${s.end}</td>
+                    </tr>
+                `).join('');
+            }
+
+            // Render Transaction Log
+            const listContainer = document.getElementById('transactionList');
+            const todaysTransactions = transactions.filter(t => t.date === selectedDate).sort((a,b) => b.timestamp.localeCompare(a.timestamp));
+
+            if (todaysTransactions.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="text-center text-gray-400 mt-10">
+                        <i class="fas fa-clipboard-list text-4xl mb-3 opacity-20"></i>
+                        <p>No transactions for this date.</p>
+                    </div>`;
+            } else {
+                listContainer.innerHTML = todaysTransactions.map(t => `
+                    <div class="flex items-center justify-between p-3 mb-2 bg-gray-50 rounded-lg hover:bg-white border border-transparent hover:border-gray-200 transition group">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full flex items-center justify-center ${t.type === 'order' ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}">
+                                <i class="fas ${t.type === 'order' ? 'fa-arrow-down' : 'fa-arrow-up'}"></i>
+                            </div>
+                            <div class="overflow-hidden">
+                                <div class="flex items-center gap-2">
+                                    <div class="w-2 h-2 rounded-full flex-shrink-0" style="background-color: ${getColorHex(t.item)}"></div>
+                                    <p class="font-bold text-gray-800 truncate w-28 md:w-44">${t.item}</p>
+                                </div>
+                                <p class="text-xs text-gray-400 truncate">${t.desc}</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-4">
+                            <span class="font-bold text-lg ${t.type === 'order' ? 'text-red-600' : 'text-green-600'}">
+                                ${t.type === 'order' ? '-' : '+'}${t.qty}
+                            </span>
+                            <button onclick="deleteTransaction(${t.id})" class="text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            
+            updateDatalist();
+        }
+
+        function changeDate(days) {
+            const picker = document.getElementById('datePicker');
+            const current = new Date(picker.value);
+            current.setDate(current.getDate() + days);
+            picker.value = current.toISOString().split('T')[0];
+            renderDashboard();
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            toast.innerText = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
