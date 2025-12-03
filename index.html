@@ -97,7 +97,7 @@
                         <div>
                             <div class="flex justify-between items-center mb-1">
                                 <label class="block text-sm font-medium text-gray-700">Item Name</label>
-                                <button type="button" onclick="openItemManager()" class="text-xs text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1">
+                                <button type="button" onclick="toggleItemManager()" class="text-xs text-blue-600 hover:text-blue-800 hover:underline flex items-center gap-1">
                                     <i class="fas fa-cog"></i> Manage Items
                                 </button>
                             </div>
@@ -171,8 +171,8 @@
     </main>
 
     <!-- Item Manager Modal -->
-    <div id="itemManagerModal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
-        <div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50"></div>
+    <div id="itemManagerModal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-40">
+        <div class="modal-overlay absolute w-full h-full bg-gray-900 opacity-50" onclick="toggleItemManager()"></div>
         
         <div class="modal-container bg-white w-11/12 md:max-w-md mx-auto rounded shadow-lg z-50 overflow-y-auto max-h-[90vh]">
             
@@ -211,6 +211,23 @@
         </div>
     </div>
 
+    <!-- Rename Modal (New) -->
+    <div id="renameModal" class="modal opacity-0 pointer-events-none fixed w-full h-full top-0 left-0 flex items-center justify-center z-50">
+        <!-- Higher z-index than manager modal -->
+        <div class="modal-overlay absolute w-full h-full bg-black opacity-60"></div>
+        <div class="modal-container bg-white w-10/12 md:max-w-sm mx-auto rounded shadow-xl z-50 p-6">
+            <h3 class="font-bold text-lg mb-4">Rename Item</h3>
+            <p class="text-sm text-gray-600 mb-2">Enter the new name for <span id="renameOldNameDisplay" class="font-semibold text-blue-600"></span>:</p>
+            <input type="hidden" id="renameOldNameHidden">
+            <input type="text" id="renameNewInput" class="w-full p-2 border border-gray-300 rounded mb-4 focus:ring-2 focus:ring-blue-500 outline-none">
+            
+            <div class="flex justify-end gap-3">
+                <button onclick="closeRenameModal()" class="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded">Cancel</button>
+                <button onclick="saveRename()" class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700">Save Change</button>
+            </div>
+        </div>
+    </div>
+
     <!-- Notification Toast -->
     <div id="toast" class="fixed bottom-5 right-5 bg-gray-800 text-white px-6 py-3 rounded-lg shadow-lg transform translate-y-20 opacity-0 transition-all duration-300 z-50">
         Action Saved!
@@ -219,7 +236,7 @@
     <script>
         // State Management
         let transactions = []; 
-        const STORAGE_KEY = 'inventory_system_v3_colors'; // Changed key for fresh start
+        const STORAGE_KEY = 'inventory_system_v3_colors'; // Keep key same to preserve your data
 
         // Color Mapping
         const COLOR_MAP = {
@@ -369,10 +386,7 @@
 
         // --- Helper for Colors ---
         function getColorHex(itemName) {
-            // Check exact match first
             if (COLOR_MAP[itemName]) return COLOR_MAP[itemName];
-            
-            // Fallback for unknown items: Generate a hash color or return gray
             return '#9ca3af'; // Gray-400
         }
 
@@ -383,7 +397,6 @@
             const modal = document.getElementById('itemManagerModal');
             modal.classList.toggle('opacity-0');
             modal.classList.toggle('pointer-events-none');
-            body.classList.toggle('modal-active');
             
             if (!modal.classList.contains('opacity-0')) {
                 renderManagerList();
@@ -405,26 +418,44 @@
                         <div class="w-4 h-4 rounded-full border border-gray-200 shadow-sm" style="background-color: ${getColorHex(item)}"></div>
                         <span class="font-medium text-gray-700">${item}</span>
                     </div>
-                    <button onclick="renameItem('${item}')" class="text-blue-500 hover:text-blue-700 p-1">
+                    <button onclick="openRenameModal('${item}')" class="text-blue-500 hover:text-blue-700 p-1">
                         <i class="fas fa-pencil-alt"></i>
                     </button>
                 </div>
             `).join('');
         }
 
-        function renameItem(oldName) {
-            const newName = prompt(`Rename "${oldName}" to:`, oldName);
+        // --- NEW RENAME LOGIC (Modal based, no prompt()) ---
+
+        function openRenameModal(oldName) {
+            document.getElementById('renameOldNameDisplay').innerText = oldName;
+            document.getElementById('renameOldNameHidden').value = oldName;
+            document.getElementById('renameNewInput').value = oldName;
+            
+            const modal = document.getElementById('renameModal');
+            modal.classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeRenameModal() {
+            const modal = document.getElementById('renameModal');
+            modal.classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        function saveRename() {
+            const oldName = document.getElementById('renameOldNameHidden').value;
+            const newName = document.getElementById('renameNewInput').value;
+            
             if (newName && newName.trim() !== "" && newName !== oldName) {
-                const count = transactions.filter(t => t.item === oldName).length;
-                if(confirm(`This will update ${count} history records. Proceed?`)) {
-                    transactions.forEach(t => {
-                        if (t.item === oldName) t.item = newName.trim();
-                    });
-                    saveData();
-                    renderDashboard();
-                    renderManagerList();
-                    showToast('Item Renamed Successfully');
-                }
+                transactions.forEach(t => {
+                    if (t.item === oldName) t.item = newName.trim();
+                });
+                saveData();
+                renderDashboard();
+                renderManagerList();
+                showToast('Item Renamed Successfully');
+                closeRenameModal();
+            } else {
+                closeRenameModal();
             }
         }
 
@@ -441,7 +472,6 @@
                 return;
             }
 
-            // Create initial transaction
             const date = document.getElementById('datePicker').value;
             transactions.push({
                 id: Date.now(),
@@ -466,8 +496,6 @@
 
         function getInventoryStats(targetDateStr) {
             const itemStats = {};
-            
-            // First identify all items
             const allItems = [...new Set(transactions.map(t => t.item))];
             allItems.forEach(item => {
                 itemStats[item] = { start: 0, in: 0, out: 0, end: 0 };
@@ -499,21 +527,26 @@
 
             const data = getInventoryStats(selectedDate);
             
-            // Update Log Title
             const dateObj = new Date(selectedDate);
             const dateString = dateObj.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
             document.getElementById('tableDateDisplay').innerText = dateString;
 
-            // Render Breakdown Table
             const tbody = document.getElementById('breakdownTableBody');
             const items = Object.entries(data.items).sort((a,b) => a[0].localeCompare(b[0])); 
             
             if (items.length === 0) {
                 tbody.innerHTML = `<tr><td colspan="5" class="px-6 py-4 text-center text-gray-400">No items in inventory.</td></tr>`;
             } else {
-                tbody.innerHTML = items.map(([name, s]) => `
+                tbody.innerHTML = items.map(([name, s]) => {
+                    // Logic: If Ending Inventory (Current Stock) is 3 or below, make it bold red.
+                    // If > 3, use normal styling.
+                    // We use s.end because it reflects immediate replenishment updates.
+                    const isLowStock = s.end <= 3;
+                    const nameClass = isLowStock ? "font-bold text-red-600" : "font-medium text-gray-900";
+                    
+                    return `
                     <tr class="bg-white border-b hover:bg-gray-50">
-                        <td class="px-6 py-4 font-medium text-gray-900 whitespace-nowrap flex items-center gap-3">
+                        <td class="px-6 py-4 ${nameClass} whitespace-nowrap flex items-center gap-3">
                             <div class="w-4 h-4 rounded-full border border-gray-200 shadow-sm flex-shrink-0" 
                                  style="background-color: ${getColorHex(name)}" 
                                  title="${name}"></div>
@@ -524,10 +557,9 @@
                         <td class="px-6 py-4 text-right text-red-600 font-medium">${s.out > 0 ? '-' + s.out : '-'}</td>
                         <td class="px-6 py-4 text-right font-bold text-gray-800">${s.end}</td>
                     </tr>
-                `).join('');
+                `}).join('');
             }
 
-            // Render Transaction Log
             const listContainer = document.getElementById('transactionList');
             const todaysTransactions = transactions.filter(t => t.date === selectedDate).sort((a,b) => b.timestamp.localeCompare(a.timestamp));
 
