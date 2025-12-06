@@ -43,7 +43,8 @@
             <div class="flex items-center gap-3">
                 <img src="https://raw.githubusercontent.com/nxeitxh/Gcash-Tracker/c2a2cd1b8cbef0f0264a27d66a3c2addd29c4b9b/XiXlogo.png" 
                      alt="XiX Prints and Crafts Logo" 
-                     class="w-12 h-12 rounded-full object-cover shadow-md border border-gray-200">
+                     class="w-12 h-12 rounded-full object-cover shadow-md border border-gray-200"
+                     onerror="this.src='https://placehold.co/100x100?text=XiX'">
                 <h1 class="text-xl font-bold text-gray-800">XiX Prints and Crafts Inventory</h1>
             </div>
             
@@ -682,6 +683,7 @@
             }
 
             const listContainer = document.getElementById('transactionList');
+            // Sort by timestamp descending (newest first)
             const todaysTransactions = transactions.filter(t => t.date === selectedDate).sort((a,b) => b.timestamp.localeCompare(a.timestamp));
 
             if (todaysTransactions.length === 0) {
@@ -691,7 +693,11 @@
                         <p>No transactions for this date.</p>
                     </div>`;
             } else {
-                listContainer.innerHTML = todaysTransactions.map(t => `
+                listContainer.innerHTML = todaysTransactions.map(t => {
+                    // Format time (e.g., 10:30 AM)
+                    const timeStr = new Date(t.timestamp).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+                    
+                    return `
                     <div class="flex items-center justify-between p-3 mb-2 bg-gray-50 rounded-lg hover:bg-white border border-transparent hover:border-gray-200 transition group">
                         <div class="flex items-center gap-3">
                             <div class="w-10 h-10 rounded-full flex items-center justify-center ${t.type === 'order' ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}">
@@ -702,7 +708,9 @@
                                     <div class="w-2 h-2 rounded-full flex-shrink-0" style="background-color: ${getColorHex(t.item)}"></div>
                                     <p class="font-bold text-gray-800 truncate w-28 md:w-44">${t.item}</p>
                                 </div>
-                                <p class="text-xs text-gray-400 truncate">${t.desc}</p>
+                                <p class="text-xs text-gray-400 truncate">
+                                    <span class="font-semibold text-gray-500 mr-1">${timeStr}</span> • ${t.desc}
+                                </p>
                             </div>
                         </div>
                         <div class="flex items-center gap-4">
@@ -714,7 +722,7 @@
                             </button>
                         </div>
                     </div>
-                `).join('');
+                `}).join('');
             }
             
             updateDatalist();
